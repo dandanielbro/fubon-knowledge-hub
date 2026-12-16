@@ -17,6 +17,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import re
@@ -30,6 +31,8 @@ ROBOTS = '<meta name="robots" content="noindex,nofollow,noarchive">'
 SITE_TITLE = "富邦學習知識庫"
 SITE_LEAD = "富邦人壽的訓練、討論與教學錄音，整理成重點和逐字稿。可以用關鍵字搜尋全部內容，或按主題翻找。"
 PRIVACY = "這個網站只有拿到網址的人看得到，頁面已設定不讓搜尋引擎收錄。客戶資料已去識別化。"
+# 樣式檔改了就換網址，避免瀏覽器和 GitHub Pages 用舊的快取
+STYLE_VERSION = hashlib.sha1((ROOT / "styles.css").read_bytes()).hexdigest()[:8]
 
 
 def fmt(value: float) -> str:
@@ -119,7 +122,7 @@ def head(title: str, description: str, prefix: str) -> str:
   {ROBOTS}
   <title>{e(title)}</title>
   <meta name="description" content="{e(description)}">
-  <link rel="stylesheet" href="{prefix}styles.css">
+  <link rel="stylesheet" href="{prefix}styles.css?v={STYLE_VERSION}">
 </head>"""
 
 
@@ -147,6 +150,50 @@ def render_cheatsheet(sheet: dict) -> str:
       <p class="note">{e(sheet["note"])}</p>
       <div class="table-wrap"><table class="sheet"><thead><tr>{header}</tr></thead><tbody>{body}</tbody></table></div>
     </section>"""
+
+
+def render_mindmap(v: dict) -> str:
+    """心智圖：中心主題 → 分支（可連到章節）→ 葉節點。桌機橫向展開，手機直向縮排。"""
+    branches = []
+    for b in v["branches"]:
+        tone = b.get("tone", "accent")
+        label = e(b["label"])
+        if b.get("href"):
+            label = f'<a href="{e(b["href"])}">{label}</a>'
+        kicker = f'<span class="mm-kicker">{e(b["kicker"])}</span>' if b.get("kicker") else ""
+        leaves = "".join(f"<li>{rich(i)}</li>" for i in b["items"])
+        branches.append(f'<li class="mm-branch tone-{e(tone)}"><div class="mm-node">{kicker}{label}</div>'
+                        f'<ul class="mm-leaves">{leaves}</ul></li>')
+    return f"""<div class="mindmap">
+        <div class="mm-center"><span>{rich(v["center"])}</span></div>
+        <ul class="mm-branches">{"".join(branches)}</ul>
+      </div>"""
+
+
+def render_flow(v: dict) -> str:
+    """流程圖：依序的步驟，桌機橫向、手機直向，箭頭在步驟之間。"""
+    steps = "".join(
+        f'<li class="flow-step tone-{e(s.get("tone", "accent"))}"><span class="flow-num">{i}</span>'
+        f'<strong>{rich(s["label"])}</strong><p>{rich(s["text"])}</p></li>'
+        for i, s in enumerate(v["steps"], start=1)
+    )
+    return f'<ol class="flow">{steps}</ol>'
+
+
+VISUALS = {"mindmap": render_mindmap, "flow": render_flow}
+
+
+def render_visuals(visuals: list[dict]) -> str:
+    cards = []
+    for idx, v in enumerate(visuals, start=1):
+        note = f'<p class="note">{e(v["note"])}</p>' if v.get("note") else ""
+        cards.append(f"""<section class="card panel visual" id="visual-{idx}">
+      <p class="eyebrow">{e(v.get("eyebrow", "Visual"))}</p>
+      <h2>{e(v["title"])}</h2>
+      {note}
+      {VISUALS[v["type"]](v)}
+    </section>""")
+    return "\n    ".join(cards)
 
 
 def back_link(data: dict) -> str:
@@ -201,6 +248,7 @@ def render_summary(data: dict) -> str:
       <h2>這段錄音在講什麼</h2>
       <ul class="overview">{overview}</ul>
     </section>
+    {render_visuals(data.get("visuals", []))}
     {cheatsheet}
     <nav class="card panel" id="toc" aria-label="章節導讀">
       <h2>章節導讀</h2>
