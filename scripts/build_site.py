@@ -180,7 +180,44 @@ def render_flow(v: dict) -> str:
     return f'<ol class="flow">{steps}</ol>'
 
 
-VISUALS = {"mindmap": render_mindmap, "flow": render_flow}
+def render_ratio(v: dict) -> str:
+    """比例條：依 weight 分配寬度（理財 145、人生尺這類「比例／時間長短」）。"""
+    bar = "".join(
+        f'<div class="ratio-seg tone-{e(s.get("tone", "accent"))}" style="flex-grow:{float(s["weight"]):g}">'
+        f'<strong>{rich(s["value"])}</strong></div>'
+        for s in v["segments"]
+    )
+    legend = "".join(
+        f'<li class="tone-{e(s.get("tone", "accent"))}"><strong>{rich(s["label"])}<span>{rich(s["value"])}</span></strong>'
+        f'<p>{rich(s["text"])}</p></li>'
+        for s in v["segments"]
+    )
+    caption = f'<p class="ratio-caption">{rich(v["caption"])}</p>' if v.get("caption") else ""
+    return f'<div class="ratio"><div class="ratio-bar">{bar}</div><ul class="ratio-legend">{legend}</ul>{caption}</div>'
+
+
+def render_compare(v: dict) -> str:
+    """結構圖：並排的幾個區塊（兩關、三本帳本、做得好／再調整）。"""
+    cols = []
+    for c in v["columns"]:
+        kicker = f'<span class="cmp-kicker">{e(c["kicker"])}</span>' if c.get("kicker") else ""
+        label = e(c["label"])
+        if c.get("href"):
+            label = f'<a href="{e(c["href"])}">{label}</a>'
+        items = "".join(f"<li>{rich(i)}</li>" for i in c["items"])
+        cols.append(f'<div class="cmp-col tone-{e(c.get("tone", "accent"))}"><div class="cmp-head">{kicker}{label}</div>'
+                    f'<ul>{items}</ul></div>')
+    footer = f'<p class="cmp-footer">{rich(v["footer"])}</p>' if v.get("footer") else ""
+    return f'<div class="compare">{"".join(cols)}</div>{footer}'
+
+
+VISUALS = {"mindmap": render_mindmap, "flow": render_flow, "ratio": render_ratio, "compare": render_compare}
+
+
+def title_chunks(title: str) -> str:
+    """中文標題只在標點後換行：每段包成不斷行的區塊。"""
+    parts = re.findall(r"[^：，？、]+[：，？、]?", title)
+    return "".join(f'<span class="tchunk">{e(p)}</span>' for p in parts)
 
 
 def render_visuals(visuals: list[dict]) -> str:
@@ -189,7 +226,7 @@ def render_visuals(visuals: list[dict]) -> str:
         note = f'<p class="note">{e(v["note"])}</p>' if v.get("note") else ""
         cards.append(f"""<section class="card panel visual" id="visual-{idx}">
       <p class="eyebrow">{e(v.get("eyebrow", "Visual"))}</p>
-      <h2>{e(v["title"])}</h2>
+      <h2>{title_chunks(v["title"])}</h2>
       {note}
       {VISUALS[v["type"]](v)}
     </section>""")
