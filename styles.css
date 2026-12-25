@@ -418,3 +418,10 @@ mark { background: #f3dfa2; color: inherit; padding: 0 1px; }
 .cmp-col li + li { margin-top: 6px; }
 .cmp-col li strong { color: var(--t); }
 .tchunk { display: inline-block; }
+
+/* 金字塔架構圖 */
+.pyramid { display: block; width: 100%; max-width: 640px; height: auto; margin: 18px auto 0; }
+.pyramid polygon { fill: var(--ts); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+.pyramid text { fill: var(--t); font-size: 28px; font-weight: 800; text-anchor: middle; }
+.pyramid a:hover text { text-decoration: underline; }
+.pyramid-legend { margin-top: 18px; }

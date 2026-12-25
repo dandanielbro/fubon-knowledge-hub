@@ -211,7 +211,38 @@ def render_compare(v: dict) -> str:
     return f'<div class="compare">{"".join(cols)}</div>{footer}'
 
 
-VISUALS = {"mindmap": render_mindmap, "flow": render_flow, "ratio": render_ratio, "compare": render_compare}
+def render_pyramid(v: dict) -> str:
+    """金字塔：由上到下一層一層，每層切成幾格（財務安全規劃架構圖）。圖下方是每格的說明。"""
+    w, h, mid = 700, 560, 350
+    levels = [0, *v["levels"], h]  # 每層的分界高度
+    half = lambda y: mid * y / h
+    shapes, legend = [], []
+    for row, (tier, top, bottom) in enumerate(zip(v["tiers"], levels, levels[1:])):
+        cells = tier["cells"]
+        n = len(cells)
+        inner = 145 if n > 2 else 0  # 四格時中間兩格等寬，左右兩格吃斜邊
+        cuts = [mid + (i - n / 2) * inner for i in range(1, n)] if n > 2 else [mid] * (n - 1)
+        label_y = top + (bottom - top) * (0.72 if row == 0 else 0.62)
+        for i, c in enumerate(cells):
+            left_t, left_b = (mid - half(top), mid - half(bottom)) if i == 0 else (cuts[i - 1],) * 2
+            right_t, right_b = (mid + half(top), mid + half(bottom)) if i == n - 1 else (cuts[i],) * 2
+            tone = e(c.get("tone", tier.get("tone", "accent")))
+            edge_l = mid - half(label_y) if i == 0 else cuts[i - 1]
+            edge_r = mid + half(label_y) if i == n - 1 else cuts[i]
+            cx = (edge_l + edge_r) / 2
+            shape = (f'<polygon points="{left_t:.0f},{top} {right_t:.0f},{top} {right_b:.0f},{bottom} {left_b:.0f},{bottom}"/>'
+                     f'<text x="{cx:.0f}" y="{label_y:.0f}">{e(c["label"])}</text>')
+            if c.get("href"):
+                shape = f'<a href="{e(c["href"])}">{shape}</a>'
+            shapes.append(f'<g class="tone-{tone}">{shape}</g>')
+            legend.append(f'<li class="tone-{tone}"><strong>{rich(c["label"])}</strong><p>{rich(c["text"])}</p></li>')
+    footer = f'<p class="cmp-footer">{rich(v["footer"])}</p>' if v.get("footer") else ""
+    return (f'<svg class="pyramid" viewBox="-4 -6 {w + 8} {h + 12}" role="img" aria-label="{e(v["title"])}">{"".join(shapes)}</svg>'
+            f'<ul class="ratio-legend pyramid-legend">{"".join(legend)}</ul>{footer}')
+
+
+VISUALS = {"mindmap": render_mindmap, "flow": render_flow, "ratio": render_ratio, "compare": render_compare,
+           "pyramid": render_pyramid}
 
 
 def title_chunks(title: str) -> str:
@@ -273,7 +304,7 @@ def render_summary(data: dict) -> str:
     <div class="shell">
       {back_link(data)}
       <p class="eyebrow">{e(data["eyebrow"])}</p>
-      <h1>{e(data["title"])}</h1>
+      <h1>{title_chunks(data["title"])}</h1>
       <p class="lead">{e(data["subtitle"])}</p>
       <p class="chips">{"".join(f"<span>{e(c)}</span>" for c in data["chips"])}</p>
       <div class="actions"><a class="button primary" href="{target}">查看完整逐字稿</a></div>
